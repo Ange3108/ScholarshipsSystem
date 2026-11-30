@@ -1,12 +1,18 @@
 """Script principal: lee todos los Excel de las universidades,
 los limpia y devuelve un único DataFrame consolidado."""
 
-"""Script principal: lee todos los Excel de las universidades,
-los limpia y devuelve un único DataFrame consolidado."""
+import logging
+from pathlib import Path
 
-from reader import read_folder, path
+from reader import read_folder
 from cleaner import Cleaner
 import university_analyzer as ua
+
+# Carpeta con los archivos de entrada. Relativa a este script, no al
+# directorio desde el que se ejecuta el programa.
+path = Path(__file__).parent / "University Information(General)_2"
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
 def main():

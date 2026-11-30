@@ -1,81 +1,215 @@
+"""Lectura de archivos (Excel / CSV) hacia DataFrames.
+
+Las funciones aceptan tanto rutas (Path) como archivos en memoria, por ejemplo
+los que entrega un uploader de una GUI. Esos objetos tienen `.name` y se leen
+como un archivo normal, pero no son rutas del disco.
+"""
+
+import logging
+import re
 from pathlib import Path
+from typing import BinaryIO, Union
+
 import pandas as pd
 
-VALID_EXTENSIONS = [".csv", ".xlsx", ".xls"]
-path = Path("University Information(General)_2")
+logger = logging.getLogger(__name__)
+
+VALID_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+
+# Los archivos GKS-G traen filas de título antes del encabezado real y la
+# cantidad varía entre archivos. El encabezado real es la fila que contiene
+# la celda "No." (la columna de numeración siempre se llama así).
+HEADER_MARKER = "no."
+HEADER_SEARCH_ROWS = 10
+
+Source = Union[Path, BinaryIO]
+
+
+# --------------------------------------------------------------------------
+# Utilidades pequeñas
+# --------------------------------------------------------------------------
+
+def _label(source: Source) -> str:
+    """Nombre legible del archivo, sea una ruta o un archivo en memoria."""
+    return Path(getattr(source, "name", str(source))).name
+
+
+def _suffix(source: Source) -> str:
+    return Path(getattr(source, "name", str(source))).suffix.lower()
+
+
+def _rewind(source: Source) -> None:
+    """Vuelve al inicio de un archivo en memoria (las rutas no lo necesitan).
+
+    Un archivo en memoria se 'consume' al leerlo; si lo leemos dos veces
+    (primero para buscar el encabezado, luego para los datos) hay que
+    rebobinarlo en medio.
+    """
+    if hasattr(source, "seek"):
+        source.seek(0)
+
+
+def clean_header(name) -> str:
+    """Deja un nombre de columna legible: sin saltos de línea ni espacios dobles.
+
+    'University\\n(대학알리미 공시 명칭)' -> 'University (대학알리미 공시 명칭)'
+    """
+    return re.sub(r"\s+", " ", str(name)).strip()
+
+
+# --------------------------------------------------------------------------
+# Rutas y archivos
+# --------------------------------------------------------------------------
 
 def validate_path(path: Path) -> None:
+    """Valida que una ruta de archivo exista y tenga una extensión soportada.
 
-    """Función para validar la ruta del archivo o directorio.
     Args:
-        path (Path): Ruta del archivo o directorio.
+        path (Path): Ruta del archivo.
     """
     if not path.exists():
         raise FileNotFoundError(f"El archivo {path} no existe.")
-    if path.suffix not in VALID_EXTENSIONS:
-        raise ValueError(f"Extensión de archivo invalida {path.suffix}. Las extensiones válidas son: {VALID_EXTENSIONS}")
+    if path.suffix.lower() not in VALID_EXTENSIONS:
+        raise ValueError(
+            f"Extensión de archivo inválida {path.suffix}. "
+            f"Las extensiones válidas son: {sorted(VALID_EXTENSIONS)}"
+        )
+
 
 def get_files(path: Path) -> list[Path]:
-    """Funcion para obtener todos los archivos de un directorio o un archivo individual.
+    """Obtiene los archivos de un directorio (recursivo) o un archivo individual.
+
     Args:
         path (Path): Ruta del archivo o directorio.
     Returns:
-        list[Path]: Lista de rutas de archivos."""
+        list[Path]: Lista de rutas de archivos, ordenada para que el
+        resultado sea siempre el mismo.
+    """
     if path.is_file():
         validate_path(path)
         return [path]
-    elif path.is_dir():
-        return [
+    if path.is_dir():
+        return sorted(
             file
             for file in path.rglob("*")
-            if file.suffix.lower() in VALID_EXTENSIONS
-                ]
-    else:
-        raise ValueError(f"La ruta {path} no es un archivo ni un directorio.")
+            if file.is_file()
+            and file.suffix.lower() in VALID_EXTENSIONS
+            # Excel crea archivos temporales "~$nombre.xlsx" mientras el
+            # archivo está abierto; no son datos y fallan al leerlos.
+            and not file.name.startswith("~$")
+        )
+    raise ValueError(f"La ruta {path} no es un archivo ni un directorio.")
 
-def read_file(file: Path) -> pd.DataFrame:
-    """Funcion para leer un archivo y devolver un DataFrame.
+
+# --------------------------------------------------------------------------
+# Lectura
+# --------------------------------------------------------------------------
+
+def _find_header_row(source: Source) -> int:
+    """Devuelve el índice de la fila de encabezado de un Excel.
+
+    Busca la celda 'No.' en cualquier columna de las primeras filas.
+    """
+    _rewind(source)
+    preview = pd.read_excel(source, header=None, nrows=HEADER_SEARCH_ROWS)
+    for i, row in preview.iterrows():
+        if any(str(value).strip().lower() == HEADER_MARKER for value in row):
+            return int(i)
+    logger.warning(
+        "No se encontró la fila de encabezado ('No.') en %s; se usa la fila 0.",
+        _label(source),
+    )
+    return 0
+
+
+def read_file(source: Source, nrows: int | None = None) -> pd.DataFrame:
+    """Lee un archivo y devuelve un DataFrame.
 
     Args:
-        file (Path): Ruta del archivo.
+        source: Ruta del archivo o archivo en memoria.
+        nrows: Cantidad máxima de filas de datos a leer. Con 0 solo se
+            leen los encabezados (lo usa `peek_columns`).
 
     Returns:
         pd.DataFrame: DataFrame con los datos del archivo.
     """
+    suffix = _suffix(source)
+    if suffix == ".csv":
+        _rewind(source)
+        return pd.read_csv(source, nrows=nrows)
+    if suffix in {".xlsx", ".xls"}:
+        header_row = _find_header_row(source)
+        _rewind(source)
+        return pd.read_excel(source, header=header_row, nrows=nrows)
+    raise ValueError(
+        f"Extensión de archivo inválida {suffix}. "
+        f"Las extensiones válidas son: {sorted(VALID_EXTENSIONS)}"
+    )
 
-    if file.suffix.lower() == ".csv":
-        return pd.read_csv(file)
-    elif file.suffix.lower() in [".xlsx", ".xls"]:
-        # Los archivos GKS-G traen filas de título antes del encabezado real,
-        # pero la cantidad de filas varía según el archivo (algunos tienen
-        # fila en blanco extra, otros no). Detectamos dinámicamente en qué
-        # fila está el encabezado real buscando la fila cuya primera celda
-        # sea "No." (la columna de numeración siempre se llama así).
-        preview = pd.read_excel(file, header=None, nrows=6)
-        header_row = 0
-        for i, value in enumerate(preview[0].tolist()):
-            if str(value).strip().lower() == "no.":
-                header_row = i
-                break
-        return pd.read_excel(file, header=header_row)
-    else:
-        raise ValueError(f"Extensión de archivo invalida {file.suffix}. Las extensiones válidas son: {VALID_EXTENSIONS}")
 
-def read_folder(path: Path) -> list[pd.DataFrame]: 
-    """Funcion para leer todos los archivos de un directorio y devolver un DataFrame concatenado.
-    Args:
-        path (Path): Ruta del directorio.
-        Returns:
-        list[pd.DataFrame]: Lista de DataFrames con los datos de todos los archivos.
+def read_files(sources: list[Source]) -> list[pd.DataFrame]:
+    """Lee varios archivos; los que fallan se registran y se omiten.
+
+    Agrega dos columnas de trazabilidad:
+      - "File Name": de qué archivo viene cada fila.
+      - "University": nombre de la carpeta contenedora (None si el archivo
+        viene de memoria y no tiene carpeta). Es temporal: en la fase de
+        normalización se reemplaza por el nombre de universidad del Excel.
     """
-    files = get_files(path)
     dataframes = []
-    for file in files:
+    for source in sources:
         try:
-            df = read_file(file)
-            df["University"] = file.parent.name
-            df["File Name"] = file.name
+            df = read_file(source)
+            df["University"] = source.parent.name if isinstance(source, Path) else None
+            df["File Name"] = _label(source)
             dataframes.append(df)
-        except Exception as e:
-            print(f"Error al leer el archivo {file.name}: {e}")
+        except Exception:
+            logger.exception("Error al leer el archivo %s", _label(source))
     return dataframes
+
+
+def read_folder(path: Path) -> list[pd.DataFrame]:
+    """Lee todos los archivos de un directorio (o un archivo individual).
+
+    Args:
+        path (Path): Ruta del directorio o archivo.
+    Returns:
+        list[pd.DataFrame]: Un DataFrame por archivo leído.
+    """
+    return read_files(get_files(path))
+
+
+def peek_columns(sources: list[Source]) -> pd.DataFrame:
+    """Lista todas las columnas que existen en un conjunto de archivos.
+
+    Lee solo los encabezados (no los datos), así que es rápido incluso con
+    muchos archivos. Sirve para mostrarle al usuario qué columnas hay y en
+    cuántos archivos aparece cada una, antes de decidir cuáles descartar.
+
+    Returns:
+        pd.DataFrame con las columnas:
+          - column: nombre de la columna, con espacios y saltos normalizados
+          - n_files: en cuántos archivos aparece
+          - files: nombres de esos archivos
+    """
+    found: dict[str, list[str]] = {}
+    for source in sources:
+        try:
+            header = read_file(source, nrows=0)
+        except Exception:
+            logger.exception("No se pudieron leer los encabezados de %s", _label(source))
+            continue
+        for column in header.columns:
+            # "Unnamed: 20" es una columna vacía que pandas inventa; no es
+            # información y no tiene sentido ofrecérsela al usuario.
+            if str(column).startswith("Unnamed"):
+                continue
+            found.setdefault(clean_header(column), []).append(_label(source))
+
+    return pd.DataFrame(
+        {
+            "column": list(found),
+            "n_files": [len(files) for files in found.values()],
+            "files": list(found.values()),
+        }
+    )
