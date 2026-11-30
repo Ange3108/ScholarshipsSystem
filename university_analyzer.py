@@ -61,7 +61,7 @@ def topik_distribution(df: pd.DataFrame):
     if "topik" not in df.columns:
         return pd.DataFrame({"message": ["No hay datos de topik para este departamento"]})
     else:
-        return df.groupby("department")["topik"].value_counts()
+        return df.groupby("university")["topik"].value_counts()
 
 
 def language_distribution(df: pd.DataFrame):
