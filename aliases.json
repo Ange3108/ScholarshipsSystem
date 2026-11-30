@@ -24,7 +24,27 @@
     "교육": "Education",
     "의학": "Medicine",
     "인공지능(AI)": "Artificial Intelligence (AI)",
-    "예체능": "Entertainment & Sports"
+    "예체능": "Entertainment & Sports",
+    "Engneering": "Engineering",
+    "Entertainment & Sport": "Entertainment & Sports",
+    "Arts & Physical Education": "Entertainment & Sports",
+    "Korean Medicine": "Medicine",
+    "Humanities & Social Science": [
+      "Humanities",
+      "Social Science"
+    ],
+    "Humanities & Social Sciences": [
+      "Humanities",
+      "Social Science"
+    ],
+    "Liberal Arts & Social Sciences": [
+      "Humanities",
+      "Social Science"
+    ],
+    "Natural Science & Medicine": [
+      "Natural Science",
+      "Medicine"
+    ]
   },
   "region": {
     "Seoul": "Seoul",
@@ -52,7 +72,13 @@
     "Gyeongnam": "Gyeongnam",
     "South Gyeongsang": "Gyeongnam",
     "Jeju": "Jeju",
-    "Jeju-do": "Jeju"
+    "Jeju-do": "Jeju",
+    "Gyeongsangbuk-do": "Gyeongbuk",
+    "Gyeongsangnam-do": "Gyeongnam",
+    "Chungcheongbuk-do": "Chungbuk",
+    "Chungcheongnam-do": "Chungnam",
+    "Jeollabuk-do": "Jeonbuk",
+    "Jeollanam-do": "Jeonnam"
   },
   "place_region": {
     "Nowon": "Seoul",
@@ -83,6 +109,20 @@
     "Gumi": "Gyeongbuk",
     "Changwon": "Gyeongnam",
     "Jinju": "Gyeongnam",
-    "Gimhae": "Gyeongnam"
+    "Gimhae": "Gyeongnam",
+    "Ara": "Jeju",
+    "Ansan": "Gyeonggi",
+    "Andong": "Gyeongbuk",
+    "Gangneung": "Gangwon",
+    "Samcheok": "Gangwon",
+    "Yangsan": "Gyeongnam",
+    "Miryang": "Gyeongnam",
+    "Jecheon": "Chungbuk",
+    "Sangju": "Gyeongbuk",
+    "Cheoan": "Chungnam",
+    "Ssangmun": "Seoul",
+    "Dobong-gu": "Seoul",
+    "Jurye": "Busan",
+    "Centum": "Busan"
   }
 }

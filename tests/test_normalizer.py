@@ -41,10 +41,12 @@ def test_ubicacion_separa_region_y_ciudad(norm):
 
 
 def test_ubicacion_desconocida_va_al_reporte(norm):
-    out = norm.normalize(make(campus_location=["Ansung", "Narnia"]))
+    out = norm.normalize(make(campus_location=["Chuncheo", "Ansung", "Narnia"]))
     assert out["region"].isna().all()
     r = norm.report.set_index("value")
-    assert r.loc["Ansung", "suggestion"] == "Anseong"   # error tipográfico
+    assert r.loc["Chuncheo", "suggestion"] == "Chuncheon"   # errata evidente
+    # Parecido pero NO igual (77): una pista falsa confunde más de lo que ayuda
+    assert pd.isna(r.loc["Ansung", "suggestion"])
     assert pd.isna(r.loc["Narnia", "suggestion"])
 
 
@@ -66,8 +68,8 @@ def test_field_usa_coreano_si_falta_ingles(norm):
 
 
 def test_field_desconocido_se_conserva_y_se_reporta(norm):
-    out = norm.normalize(make(field=["Humanities and Social Science"], field_ko=[None]))
-    assert out["field"][0] == "Humanities and Social Science"   # no se pierde
+    out = norm.normalize(make(field=["Underwater Basket Weaving"], field_ko=[None]))
+    assert out["field"][0] == "Underwater Basket Weaving"   # no se pierde
     assert norm.report["kind"].tolist() == ["field"]
 
 
