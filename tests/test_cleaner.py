@@ -57,9 +57,17 @@ def test_filas_que_solo_difieren_en_una_columna_descartada_se_conservan():
     # de duplicados debe ocurrir ANTES de descartar Remarks.
     df = raw([row(no=1, remarks="Portfolio required"),
               row(no=2, remarks="Interview required")])
-    out = Cleaner().clean_dataframe(df)          # Remarks se descarta por defecto
+    out = Cleaner(columns_to_drop=["Remarks"]).clean_dataframe(df)
     assert len(out) == 2
     assert "remarks" not in out.columns
+
+
+def test_por_defecto_no_se_descarta_nada_y_se_renombran_url_y_facultad():
+    df = raw([row(remarks="Portfolio required")])
+    df["Website URL for detailed information"] = "https://example.edu"
+    df["단과대학"] = "공과대학"
+    out = Cleaner().clean_dataframe(df)
+    assert {"remarks", "website_url", "college_ko"} <= set(out.columns)
 
 
 def test_seleccion_de_columnas_por_nombre_original_o_interno():
