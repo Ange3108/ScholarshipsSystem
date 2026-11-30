@@ -3,11 +3,25 @@
 
 import pandas as pd
 
+from reader import clean_header
+
+
+def normalize_name(name) -> str:
+    """Forma canónica de un nombre de columna: sin saltos de línea ni espacios
+    dobles y en minúsculas.
+
+    Se usa en ambos lados de cada comparación (las columnas del archivo y las
+    que el usuario eligió descartar), así 'Remarks', 'REMARKS ' y 'remarks'
+    significan lo mismo.
+    """
+    return clean_header(name).lower()
+
+
 class Cleaner:
 
-    
-
-    COLUMNS_TO_DROP = [
+    # Columnas que se descartan si no se indica otra lista. La GUI le pasa
+    # a Cleaner la selección del usuario en su lugar.
+    DEFAULT_COLUMNS_TO_DROP = [
         "대학명",
         "학과명",
         "학과계열",
@@ -17,11 +31,12 @@ class Cleaner:
         "Major",     # Solo aparece en Hankuk Univ. (Graduate School)
     ]
 
+    # Las llaves ya están en forma normalizada (ver normalize_name).
     COLUMN_MAPPING = {
-        "university_(대학알리미 공시 명칭)": "university_name",
+        "university (대학알리미 공시 명칭)": "university_name",
         "campus location": "campus_location",
-        "department_(대학알리미 공시 명칭)": "department",
-        "field of study_(division)": "field",
+        "department (대학알리미 공시 명칭)": "department",
+        "field of study (division)": "field",
         "masters'": "masters",
         "medium of instruction": "language",
         "required topik for admission after language program": "topik",
@@ -32,6 +47,17 @@ class Cleaner:
         "program starts.1": "program_starts.1",
     }
 
+    def __init__(self, columns_to_drop: list[str] | None = None):
+        """
+        Args:
+            columns_to_drop: Nombres de las columnas a descartar. Si es None se
+                usa DEFAULT_COLUMNS_TO_DROP. Una lista vacía significa
+                "no descartar ninguna".
+        """
+        if columns_to_drop is None:
+            columns_to_drop = self.DEFAULT_COLUMNS_TO_DROP
+        self.columns_to_drop = {normalize_name(c) for c in columns_to_drop}
+
     def merge_dataframes(self, dataframes: list[pd.DataFrame]) -> pd.DataFrame:
         """Funcion para concatenar una lista de DataFrames en uno solo.
         Args:
@@ -40,7 +66,7 @@ class Cleaner:
             pd.DataFrame: DataFrame concatenado.
         """
         return pd.concat(dataframes, ignore_index=True)
-    
+
     def remove_nulls(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para limpiar un DataFrame.
         Args:
@@ -53,7 +79,7 @@ class Cleaner:
         # Eliminar filas con todos los valores nulos
         df = df.dropna(axis=0, how="all")
         return df
-    
+
     def remove_duplicates(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para eliminar filas duplicadas de un DataFrame.
         Args:
@@ -62,17 +88,16 @@ class Cleaner:
             pd.DataFrame: DataFrame sin duplicados.
         """
         return df.drop_duplicates()
-    
+
     def normalize_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para normalizar los nombres de las columnas de un DataFrame.
         Args:
             df (pd.DataFrame): DataFrame del cual normalizar los nombres de las columnas.
         Returns:
-            pd.DataFrame: DataFrame con los nombres de las columnas normalizados.
+            pd.DataFrame: Copia del DataFrame con los nombres normalizados.
         """
-        df.columns = df.columns.str.strip().str.lower().str.replace("\n", "_")
-        return df
-    
+        return df.rename(columns=normalize_name)
+
     def change_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para cambiar los nombres de las columnas de un DataFrame según un mapeo.
         Args:
@@ -84,32 +109,40 @@ class Cleaner:
 
     def remove_unnecessary_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para eliminar columnas innecesarias de un DataFrame.
+
+        Espera nombres ya normalizados (llamar después de normalize_column_names).
+
         Args:
             df (pd.DataFrame): DataFrame del cual eliminar columnas.
         Returns:
             pd.DataFrame: DataFrame sin las columnas especificadas.
         """
-        
-        df = df.drop(columns=self.COLUMNS_TO_DROP, errors="ignore")
-        # Eliminar columnas fantasma que pandas nombra "Unnamed: X" cuando
-        # el Excel tiene columnas vacías o mal alineadas
-        unnamed_cols = [c for c in df.columns if str(c).startswith("Unnamed")]
-        df = df.drop(columns=unnamed_cols, errors="ignore")
-        return df
-    
+        # También se eliminan las columnas fantasma que pandas nombra
+        # "Unnamed: X" cuando el Excel tiene columnas vacías o mal alineadas.
+        to_drop = [
+            c for c in df.columns
+            if c in self.columns_to_drop or c.startswith("unnamed")
+        ]
+        return df.drop(columns=to_drop)
+
     def clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para limpiar un DataFrame.
+
+        El orden importa:
+          1. Normalizar nombres, para comparar sin depender de mayúsculas ni saltos de línea.
+          2. Descartar columnas, mientras los nombres siguen siendo los que ve el usuario.
+          3. Quitar nulos y duplicados, ya sin las columnas descartadas.
+          4. Renombrar a los nombres internos (university_name, field, ...).
+
         Args:
             df (pd.DataFrame): DataFrame a limpiar.
         Returns:
             pd.DataFrame: DataFrame limpio.
         """
-        df = self.merge_dataframes([df])
-        
+        df = self.normalize_column_names(df)
+        df = self.remove_unnecessary_columns(df)
         df = self.remove_nulls(df)
         df = self.remove_duplicates(df)
-        df = self.remove_unnecessary_columns(df)
-        df = self.normalize_column_names(df)  
-        df = self.change_column_names(df)     
+        df = self.change_column_names(df)
 
         return df
