@@ -4,22 +4,36 @@ los limpia y devuelve un único DataFrame consolidado."""
 import logging
 from pathlib import Path
 
+import pandas as pd
+
 from reader import read_folder
 from cleaner import Cleaner
 from normalizer import Normalizer
 import university_analyzer as ua
 
-# Carpeta con los archivos de entrada. Relativa a este script, no al
-# directorio desde el que se ejecuta el programa.
-path = Path(__file__).parent / "University Information(General)_2"
+# Carpetas con los archivos de entrada: todas las que se llamen
+# "University Information(General)_1", "_2", "_3"... junto a este script
+# (relativas al script, no al directorio desde el que se ejecuta).
+DATA_DIRS = sorted(
+    p for p in Path(__file__).parent.glob("University Information(General)_*")
+    if p.is_dir()
+)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
 def main():
     # 1. Leer todos los archivos de la carpeta
-    dataframes = read_folder(path)
-    print(f"Archivos leídos correctamente: {len(dataframes)}")
+    dataframes = []
+    for folder in DATA_DIRS:
+        dataframes += read_folder(folder)
+    print(f"Carpetas: {len(DATA_DIRS)} | Archivos leídos correctamente: {len(dataframes)}")
+
+    # Un mismo archivo copiado en dos carpetas duplicaría sus filas.
+    names = pd.Series([df["File Name"].iloc[0] for df in dataframes if len(df)])
+    repeated = sorted(names[names.duplicated()].unique())
+    if repeated:
+        logging.warning("Archivos con el mismo nombre en más de una carpeta: %s", repeated)
 
     # 2. Limpiar cada DataFrame individualmente y luego unirlos
     cleaner = Cleaner()
@@ -32,6 +46,15 @@ def main():
     if not normalizer.report.empty:
         print("\nNombres para revisar (decide y guárdalos en aliases.json):")
         print(normalizer.report.to_string(index=False))
+
+    # Misma universidad, campus y departamento más de una vez: puede ser un
+    # archivo repetido en otra carpeta. Solo se avisa; no se borra nada.
+    keys = [c for c in ("university_id", "campus_location", "department") if c in df_final.columns]
+    repeated_rows = df_final[df_final.duplicated(subset=keys, keep=False)]
+    if not repeated_rows.empty:
+        logging.warning(
+            "%d filas con universidad, campus y departamento repetidos. Archivos: %s",
+            len(repeated_rows), sorted(repeated_rows["file name"].unique()))
 
     print("Columnas del DataFrame:")
     for column in df_final.columns:
