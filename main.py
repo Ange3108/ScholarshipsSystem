@@ -37,6 +37,15 @@ def main():
 
     # 2. Limpiar cada DataFrame individualmente y luego unirlos
     cleaner = Cleaner()
+
+    # Antes de limpiar: ¿algún archivo usa encabezados que no conocemos?
+    for df in dataframes:
+        missing = cleaner.missing_columns(df)
+        if missing:
+            logging.warning("%s: no se encontraron las columnas %s (revisa sus "
+                            "encabezados con peek_columns y agrégalos a COLUMN_MAPPING)",
+                            df["File Name"].iloc[0], missing)
+
     dataframes_limpios = [cleaner.clean_dataframe(df) for df in dataframes]
     df_final = cleaner.merge_dataframes(dataframes_limpios)
 
@@ -50,7 +59,12 @@ def main():
     # Misma universidad, campus y departamento más de una vez: puede ser un
     # archivo repetido en otra carpeta. Solo se avisa; no se borra nada.
     keys = [c for c in ("university_id", "campus_location", "department") if c in df_final.columns]
-    repeated_rows = df_final[df_final.duplicated(subset=keys, keep=False)]
+    # Las filas sin departamento no cuentan: todas se verían "iguales" entre sí.
+    with_keys = df_final.dropna(subset=keys)
+    if len(with_keys) < len(df_final):
+        logging.warning("%d filas sin universidad, campus o departamento.",
+                        len(df_final) - len(with_keys))
+    repeated_rows = with_keys[with_keys.duplicated(subset=keys, keep=False)]
     if not repeated_rows.empty:
         logging.warning(
             "%d filas con universidad, campus y departamento repetidos. Archivos: %s",

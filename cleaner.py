@@ -39,8 +39,17 @@ class Cleaner:
         "university (대학알리미 공시 명칭)": "university_name",
         "campus location": "campus_location",
         "department (대학알리미 공시 명칭)": "department",
+        # Variantes de encabezado que usan algunas universidades
+        "department (major)": "department",
+        "학과명(major)": "department_ko",
+        "전공명": "department_ko",
         "field of study (division)": "field",
         "masters'": "masters",
+        "master's": "masters",
+        "required official language test report at the time of application":
+            "language_test_at_application",
+        "required official language test report at the time of application.1":
+            "language_test_at_application.1",
         "medium of instruction": "language",
         "required topik for admission after language program": "topik",
         "program starts": "program_starts",
@@ -49,6 +58,12 @@ class Cleaner:
         "required topik for admission after language program.1": "topik.1",
         "program starts.1": "program_starts.1",
     }
+
+    # Columnas que todo archivo debería traer (con sus nombres internos).
+    REQUIRED_COLUMNS = (
+        "university_name", "campus_location", "department", "field",
+        "masters", "doctoral", "language", "topik",
+    )
 
     def __init__(self, columns_to_drop: list[str] | None = None):
         """
@@ -108,7 +123,27 @@ class Cleaner:
         Returns:
             pd.DataFrame: DataFrame con los nombres de las columnas cambiados.
         """
-        return df.rename(columns=self.COLUMN_MAPPING)
+        # Si un archivo trae dos encabezados que apuntan al mismo nombre
+        # (p. ej. "학과명(major)" y "전공명" -> department_ko), solo se renombra
+        # el primero: dos columnas con el mismo nombre rompen pandas.
+        rename = {}
+        taken = set(df.columns)
+        for column in df.columns:
+            target = self.COLUMN_MAPPING.get(column)
+            if target and target not in taken:
+                rename[column] = target
+                taken.add(target)
+        return df.rename(columns=rename)
+
+    def missing_columns(self, df: pd.DataFrame) -> list[str]:
+        """Columnas clave que un archivo (sin limpiar) no trae tras el renombrado.
+
+        Sirve para detectar encabezados nuevos que faltan en COLUMN_MAPPING:
+        si un archivo usa 'Department (Major)', su 'department' queda vacío
+        y todo lo que depende de él sale mal sin ningún error.
+        """
+        renamed = self.change_column_names(self.normalize_column_names(df))
+        return [c for c in self.REQUIRED_COLUMNS if c not in renamed.columns]
 
     def remove_unnecessary_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para eliminar columnas innecesarias de un DataFrame.
