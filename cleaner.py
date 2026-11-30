@@ -42,7 +42,10 @@ class Cleaner:
         # Variantes de encabezado que usan algunas universidades
         "department (major)": "department",
         "학과명(major)": "department_ko",
-        "전공명": "department_ko",
+        # 전공명 = "nombre de la especialidad": aparece junto a 학과명 en archivos
+        # donde un departamento tiene varias especialidades (major).
+        "전공명": "major_ko",
+        "major": "major",
         "field of study (division)": "field",
         "masters'": "masters",
         "master's": "masters",

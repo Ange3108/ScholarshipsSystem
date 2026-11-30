@@ -111,10 +111,33 @@ def test_encabezados_variantes_se_mapean():
 
 def test_dos_encabezados_al_mismo_destino_no_duplican_columnas():
     cleaner = Cleaner()
-    df = pd.DataFrame(columns=["학과명(major)", "전공명"])
+    df = pd.DataFrame(columns=["학과명(major)", "학과명"])
     out = cleaner.change_column_names(cleaner.normalize_column_names(df))
     assert out.columns.is_unique
-    assert list(out.columns) == ["department_ko", "전공명"]
+    assert list(out.columns) == ["department_ko", "학과명"]
+
+
+def test_especialidad_no_se_confunde_con_departamento():
+    cleaner = Cleaner()
+    df = pd.DataFrame(columns=["학과명", "전공명"])
+    out = cleaner.change_column_names(cleaner.normalize_column_names(df))
+    assert list(out.columns) == ["department_ko", "major_ko"]
+
+
+def test_campus_con_dos_ortografias_se_unifica(norm):
+    df = pd.DataFrame({"campus_location": ["Shinchon / Seoul", "Sinchon / Seoul"]})
+    out = norm.normalize(df)
+    assert out["campus_location"].nunique() == 1
+    assert out["campus_location"][0] == "Shinchon / Seoul"
+
+
+def test_topik_distribution_agrupa_por_universidad():
+    import university_analyzer as ua
+    df = pd.DataFrame({"university": ["A", "A", "B"],
+                       "department": ["x", "y", "z"],
+                       "topik": ["TOPIK 3", "TOPIK 3", "TOPIK 4"]})
+    out = ua.topik_distribution(df)
+    assert out[("A", "TOPIK 3")] == 2
 
 
 def test_missing_columns_detecta_encabezado_desconocido():

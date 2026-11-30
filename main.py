@@ -22,12 +22,20 @@ DATA_DIRS = sorted(
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
-def main():
-    # 1. Leer todos los archivos de la carpeta
+def build_dataset(data_dirs=None) -> pd.DataFrame:
+    """Lee, limpia y normaliza todos los archivos y devuelve un único DataFrame.
+
+    Es el pipeline completo en una sola función para poder usarlo desde
+    main(), desde diagnostico.py y, más adelante, desde la GUI.
+    """
+    if data_dirs is None:
+        data_dirs = DATA_DIRS
+
+    # 1. Leer todos los archivos de las carpetas
     dataframes = []
-    for folder in DATA_DIRS:
+    for folder in data_dirs:
         dataframes += read_folder(folder)
-    print(f"Carpetas: {len(DATA_DIRS)} | Archivos leídos correctamente: {len(dataframes)}")
+    print(f"Carpetas: {len(data_dirs)} | Archivos leídos correctamente: {len(dataframes)}")
 
     # Un mismo archivo copiado en dos carpetas duplicaría sus filas.
     names = pd.Series([df["File Name"].iloc[0] for df in dataframes if len(df)])
@@ -69,6 +77,12 @@ def main():
         logging.warning(
             "%d filas con universidad, campus y departamento repetidos. Archivos: %s",
             len(repeated_rows), sorted(repeated_rows["file name"].unique()))
+
+    return df_final
+
+
+def main():
+    df_final = build_dataset()
 
     print("Columnas del DataFrame:")
     for column in df_final.columns:

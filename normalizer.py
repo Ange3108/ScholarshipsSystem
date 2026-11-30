@@ -87,7 +87,7 @@ class Normalizer:
     def accept(self, kind: str, value: str, canonical) -> None:
         """Registra una decisión: `value` significa `canonical`.
 
-        kind: "university", "field", "region" o "place_region".
+        kind: "university", "field", "region", "place_region" o "campus".
         canonical: un nombre, o una lista de nombres (solo para "field").
         """
         self.aliases.setdefault(kind, {})[value] = canonical
@@ -193,10 +193,14 @@ class Normalizer:
         known = {**{compact_key(k): k for k in self.aliases.get("place_region", {})},
                  **{compact_key(k): k for k in self.aliases.get("region", {})}}
 
+        # Variantes de escritura de un mismo campus ("Sinchon" -> "Shinchon").
+        campus = self._index("campus", compact_key)
+
         cache: dict[str, tuple] = {}
         for raw, n in df["campus_location"].dropna().value_counts().items():
             parts = [p for p in (clean_text(x) for x in re.split(r"[/,;\n]", raw))
                      if compact_key(p)]
+            parts = [campus.get(compact_key(p), p) for p in parts]
             keys = [compact_key(p) for p in parts]
 
             region = next((regions[k] for k in keys if k in regions), None)
