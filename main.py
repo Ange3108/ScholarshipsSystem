@@ -54,7 +54,7 @@ if __name__ == "__main__":
     print("\n" + "=" * 60)
     print("DEPARTAMENTOS POR UNIVERSIDAD")
     print("=" * 60)
-    print(ua.count_departaments_per_university(df))
+    print(ua.count_departments_per_university(df))
 
     print("\n" + "=" * 60)
     print("DISTRIBUCION DE TOPIK (primeros 10)")
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     print("\n" + "=" * 60)
     print("DISTRIBUCION DE DEPARTAMENTOS POR FIELD OF STUDY")
     print("=" * 100)
-    print(ua.count_departaments_per_field_and_university(df))
+    print(ua.count_departments_per_field_and_university(df))
 
     print("\n" + "=" * 60)
     print("DISTRIBUCION DE UBICACION DE LAS UNIVERSIDADES")

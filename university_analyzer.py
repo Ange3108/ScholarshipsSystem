@@ -11,12 +11,22 @@ import pandas as pd
 
 
 def _is_offered(value) -> bool:
-    """Las columnas 'masters' y 'doctoral' marcan disponibilidad con 'O'
-    (a veces como el caracter unicode 'O') o 'X', con espacios sueltos.
-    Esta funcion normaliza esos valores a un booleano."""
+    """Las columnas 'masters' y 'doctoral' marcan disponibilidad con una 'O'
+    o un circulo ('○') y la no disponibilidad con 'X' o '×', a veces con
+    espacios sueltos. Esta funcion normaliza esos valores a un booleano."""
     if pd.isna(value):
         return False
-    return str(value).strip().upper() in ("O", "O")  # "O" ascii y "○" unicode
+    return str(value).strip().upper() in OFFERED_MARKS
+
+
+# Se escriben con codigos Unicode porque estos caracteres se ven casi iguales
+# a la letra 'O' y es facil confundirlos (o perderlos) al copiar y pegar.
+OFFERED_MARKS = {
+    "O",        # U+004F letra O mayuscula (Excel)
+    "○",   # ○ circulo blanco (PDF)
+    "◯",   # ◯ circulo grande
+    "Ｏ",   # Ｏ letra O de ancho completo
+}
 
 
 def count_total_universities(df: pd.DataFrame) -> int:
@@ -36,11 +46,11 @@ def count_phd_per_university(df: pd.DataFrame) -> pd.Series:
     return df.loc[ofrece_phd].groupby("university").size()
 
 
-def count_departaments_per_university(df: pd.DataFrame) -> pd.Series:
+def count_departments_per_university(df: pd.DataFrame) -> pd.Series:
     """Funcion para contar cuantos programas (departamentos) tiene cada universidad"""
     return df.groupby("university")["department"].nunique()
 
-def count_departaments_per_field_and_university(df: pd.DataFrame) -> pd.Series:
+def count_departments_per_field_and_university(df: pd.DataFrame) -> pd.Series:
     """Funcion para contar cuantos programas (departamentos) tiene cada universidad"""
     return df.groupby(["field", "university"])["department"].nunique()
 
