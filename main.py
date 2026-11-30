@@ -6,6 +6,7 @@ from pathlib import Path
 
 from reader import read_folder
 from cleaner import Cleaner
+from normalizer import Normalizer
 import university_analyzer as ua
 
 # Carpeta con los archivos de entrada. Relativa a este script, no al
@@ -24,6 +25,13 @@ def main():
     cleaner = Cleaner()
     dataframes_limpios = [cleaner.clean_dataframe(df) for df in dataframes]
     df_final = cleaner.merge_dataframes(dataframes_limpios)
+
+    # 3. Normalizar nombres de universidades, ubicaciones y fields
+    normalizer = Normalizer()
+    df_final = normalizer.normalize(df_final)
+    if not normalizer.report.empty:
+        print("\nNombres para revisar (decide y guárdalos en aliases.json):")
+        print(normalizer.report.to_string(index=False))
 
     print("Columnas del DataFrame:")
     for column in df_final.columns:
