@@ -21,10 +21,10 @@ class Cleaner:
 
     # Columnas que se descartan si no se indica otra lista. La GUI le pasa
     # a Cleaner la selección del usuario en su lugar.
+    # 대학명, 학과명 y 학과계열 (nombre coreano de universidad, departamento y
+    # field) ya no se descartan: el normalizador las usa para unir nombres
+    # distintos de una misma universidad y para buscar en coreano.
     DEFAULT_COLUMNS_TO_DROP = [
-        "대학명",
-        "학과명",
-        "학과계열",
         "Remarks",
         "Website URL for detailed information",
         "단과대학",   # Facultad, solo aparece en Jeonbuk National University
@@ -33,6 +33,9 @@ class Cleaner:
 
     # Las llaves ya están en forma normalizada (ver normalize_name).
     COLUMN_MAPPING = {
+        "대학명": "university_ko",
+        "학과명": "department_ko",
+        "학과계열": "field_ko",
         "university (대학알리미 공시 명칭)": "university_name",
         "campus location": "campus_location",
         "department (대학알리미 공시 명칭)": "department",
