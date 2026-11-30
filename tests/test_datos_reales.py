@@ -131,6 +131,18 @@ def test_campus_con_dos_ortografias_se_unifica(norm):
     assert out["campus_location"][0] == "Shinchon / Seoul"
 
 
+def test_libreria_faltante_da_mensaje_corto(monkeypatch, caplog):
+    import reader
+    def sin_xlrd(source, nrows=None):
+        raise ImportError("Install xlrd", name="xlrd")
+    monkeypatch.setattr(reader, "read_file", sin_xlrd)
+    assert reader.read_files([Path("archivo.xls")]) == []
+    record = caplog.records[-1]
+    assert "xlrd" in record.getMessage()
+    assert "pip install" in record.getMessage()
+    assert record.exc_info is None          # sin traceback gigante
+
+
 def test_topik_distribution_agrupa_por_universidad():
     import university_analyzer as ua
     df = pd.DataFrame({"university": ["A", "A", "B"],
