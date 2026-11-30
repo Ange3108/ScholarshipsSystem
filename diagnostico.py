@@ -17,8 +17,7 @@ from cleaner import Cleaner
 from reader import clean_header, read_folder
 
 OUTPUT = Path(__file__).parent / "diagnostico.txt"
-KEYS = list(main.ESSENTIAL_KEYS)
-PROGRAM_KEYS = list(main.PROGRAM_KEYS)
+KEYS = ["university_id", "campus_location", "department"]
 # Columnas que casi siempre difieren entre filas y no ayudan a distinguirlas.
 IGNORED = {"no.", "file name", "source_folder"}
 
@@ -66,18 +65,16 @@ def run(data_dirs=None) -> Path:
              .head(20))
 
     # 3. Filas repetidas: ¿qué columna las distingue? ------------------------
-    section("3. FILAS DEL MISMO PROGRAMA (universidad, campus, departamento, "
-            "especialidad, niveles e idioma)")
+    section("3. FILAS CON LA MISMA UNIVERSIDAD + CAMPUS + DEPARTAMENTO")
     with_keys = df.dropna(subset=present(KEYS))
-    repeated = with_keys[with_keys.duplicated(subset=present(PROGRAM_KEYS), keep=False)]
-    groups = list(repeated.groupby(present(PROGRAM_KEYS), dropna=False))
+    repeated = with_keys[with_keys.duplicated(subset=present(KEYS), keep=False)]
+    groups = list(repeated.groupby(present(KEYS)))
     show(f"{len(repeated)} filas en {len(groups)} grupos")
     differs: Counter = Counter()
     examples: dict[str, tuple] = {}
     for _, group in groups:
         columns = [c for c in group.columns
-                   if c not in IGNORED and c not in PROGRAM_KEYS
-                   and group[c].astype(str).nunique() > 1]
+                   if c not in IGNORED and c not in KEYS and group[c].astype(str).nunique() > 1]
         differs.update(columns or ["(ninguna: filas idénticas)"])
         examples.setdefault(group["file name"].iloc[0], (group, columns))
     show("")

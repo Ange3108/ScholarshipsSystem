@@ -163,13 +163,6 @@ def read_files(sources: list[Source]) -> list[pd.DataFrame]:
             df["University"] = source.parent.name if isinstance(source, Path) else None
             df["File Name"] = _label(source)
             dataframes.append(df)
-        except ImportError as error:
-            # Falta una librería (p. ej. xlrd para .xls). Un mensaje corto y
-            # accionable es más útil que el traceback completo.
-            logger.error(
-                "No se pudo leer %s: falta una librería (%s). "
-                "Instálala con: python -m pip install -r requirements.txt",
-                _label(source), error.name or error)
         except Exception:
             logger.exception("Error al leer el archivo %s", _label(source))
     return dataframes

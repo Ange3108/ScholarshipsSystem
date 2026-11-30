@@ -19,13 +19,6 @@ DATA_DIRS = sorted(
     if p.is_dir()
 )
 
-# Sin estos tres datos una fila no se puede identificar.
-ESSENTIAL_KEYS = ("university_id", "campus_location", "department")
-# Un programa se identifica además por su nombre coreano, su especialidad, los
-# niveles que ofrece y el idioma: filas que difieren en eso no son repetidas.
-PROGRAM_KEYS = ESSENTIAL_KEYS + (
-    "department_ko", "major_ko", "masters", "doctoral", "language", "language.1")
-
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
@@ -71,21 +64,18 @@ def build_dataset(data_dirs=None) -> pd.DataFrame:
         print("\nNombres para revisar (decide y guárdalos en aliases.json):")
         print(normalizer.report.to_string(index=False))
 
-    # Filas sin universidad, campus o departamento: no se pueden identificar.
-    essential = [c for c in ESSENTIAL_KEYS if c in df_final.columns]
-    with_keys = df_final.dropna(subset=essential)
+    # Misma universidad, campus y departamento más de una vez: puede ser un
+    # archivo repetido en otra carpeta. Solo se avisa; no se borra nada.
+    keys = [c for c in ("university_id", "campus_location", "department") if c in df_final.columns]
+    # Las filas sin departamento no cuentan: todas se verían "iguales" entre sí.
+    with_keys = df_final.dropna(subset=keys)
     if len(with_keys) < len(df_final):
         logging.warning("%d filas sin universidad, campus o departamento.",
                         len(df_final) - len(with_keys))
-
-    # Mismo programa más de una vez: puede ser un archivo repetido en otra
-    # carpeta. Solo se avisa; no se borra nada.
-    program = [c for c in PROGRAM_KEYS if c in df_final.columns]
-    repeated_rows = with_keys[with_keys.duplicated(subset=program, keep=False)]
+    repeated_rows = with_keys[with_keys.duplicated(subset=keys, keep=False)]
     if not repeated_rows.empty:
         logging.warning(
-            "%d filas repetidas (mismo programa: universidad, campus, departamento, "
-            "especialidad, niveles e idioma). Archivos: %s",
+            "%d filas con universidad, campus y departamento repetidos. Archivos: %s",
             len(repeated_rows), sorted(repeated_rows["file name"].unique()))
 
     return df_final
@@ -154,10 +144,4 @@ if __name__ == "__main__":
     print("=" * 60)
     print(ua.language_distribution_by_department(df))
 
-    print("\n" + "=" * 60)
-    print("BUSQUEDA POR PALABRA CLAVE: 'Artificial Intelligence'")
-    print("=" * 60)
-
-    resultados = ua.search_by_keyword(df, "Artificial Intelligence")
-    print(resultados[["university", "field"]].head(10))
-    print(f"Total de coincidencias: {len(resultados)}")
+  

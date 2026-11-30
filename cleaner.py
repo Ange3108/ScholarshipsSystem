@@ -24,10 +24,12 @@ class Cleaner:
     # 대학명, 학과명 y 학과계열 (nombre coreano de universidad, departamento y
     # field) ya no se descartan: el normalizador las usa para unir nombres
     # distintos de una misma universidad y para buscar en coreano.
-    # Por defecto no se descarta nada: Major y 단과대학 distinguen programas que
-    # de otro modo se ven iguales, y Remarks y la URL sirven para el detalle de
-    # cada universidad. El usuario elige qué descartar desde la GUI.
-    DEFAULT_COLUMNS_TO_DROP: list[str] = []
+    DEFAULT_COLUMNS_TO_DROP = [
+        "Remarks",
+        "Website URL for detailed information",
+        "단과대학",   # Facultad, solo aparece en Jeonbuk National University
+        "Major",     # Solo aparece en Hankuk Univ. (Graduate School)
+    ]
 
     # Las llaves ya están en forma normalizada (ver normalize_name).
     COLUMN_MAPPING = {
@@ -44,18 +46,13 @@ class Cleaner:
         # donde un departamento tiene varias especialidades (major).
         "전공명": "major_ko",
         "major": "major",
-        "단과대학": "college_ko",   # facultad (p. ej. Jeonbuk)
-        "remarks": "remarks",
-        "website url for detailed information": "website_url",
         "field of study (division)": "field",
         "masters'": "masters",
         "master's": "masters",
-        # Sogang llama distinto a la misma columna de requisito de idioma (sus
-        # valores son del tipo "TOPIK 4 or above"), así que se une con topik.
         "required official language test report at the time of application":
-            "topik",
+            "language_test_at_application",
         "required official language test report at the time of application.1":
-            "topik.1",
+            "language_test_at_application.1",
         "medium of instruction": "language",
         "required topik for admission after language program": "topik",
         "program starts": "program_starts",
@@ -70,15 +67,6 @@ class Cleaner:
         "university_name", "campus_location", "department", "field",
         "masters", "doctoral", "language", "topik",
     )
-
-    # Columnas de trazabilidad (no son datos de la universidad). Una fila que
-    # solo tiene esto es una fila vacía numerada o una nota al pie. Ojo: aquí
-    # "university" es la carpeta que agrega el reader, no el nombre del Excel.
-    TRACE_COLUMNS = ("no.", "file name", "university")
-
-    # Columnas que en el Excel suelen ser celdas combinadas: solo la primera
-    # fila trae el valor y pandas deja el resto vacío.
-    FILL_DOWN_COLUMNS = ("university_name", "university_ko")
 
     def __init__(self, columns_to_drop: list[str] | None = None):
         """
@@ -113,43 +101,14 @@ class Cleaner:
         df = df.dropna(axis=0, how="all")
         return df
 
-    def remove_empty_rows(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Elimina filas sin contenido real.
-
-        Son las filas vacías que solo traen el número de fila ("No." = 4, 5, 6...)
-        o una nota al pie escrita en esa primera columna. Una fila cuenta como
-        vacía si todas sus columnas de datos están vacías.
-        """
-        content = [c for c in df.columns
-                   if c not in self.TRACE_COLUMNS and not c.startswith("unnamed")]
-        if not content:
-            return df
-        return df.dropna(subset=content, how="all")
-
-    def fill_merged_cells(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Rellena las celdas combinadas de Excel en las columnas de universidad.
-
-        Si una universidad se escribe una vez y su celda abarca varias filas,
-        pandas lee solo la primera. Aquí se copia hacia abajo (y hacia arriba
-        para las filas iniciales). Se hace después de quitar las filas vacías
-        para no darle universidad a una fila que no tiene nada más.
-        """
-        df = df.copy()
-        for column in self.FILL_DOWN_COLUMNS:
-            if column in df.columns:
-                df[column] = df[column].ffill().bfill()
-        return df
-
     def remove_duplicates(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Elimina filas idénticas en TODAS sus columnas salvo "No.".
-
-        "No." es solo el número de fila del Excel: dos filas iguales en todo lo
-        demás son el mismo dato escrito dos veces. Debe ejecutarse ANTES de
-        descartar columnas; si no, dos programas que solo se distinguen por una
-        columna descartada (p. ej. Major) se tomarían por duplicados.
+        """Funcion para eliminar filas duplicadas de un DataFrame.
+        Args:
+            df (pd.DataFrame): DataFrame del cual eliminar duplicados.
+        Returns:
+            pd.DataFrame: DataFrame sin duplicados.
         """
-        subset = [c for c in df.columns if c != "no."]
-        return df.drop_duplicates(subset=subset)
+        return df.drop_duplicates()
 
     def normalize_column_names(self, df: pd.DataFrame) -> pd.DataFrame:
         """Funcion para normalizar los nombres de las columnas de un DataFrame.
@@ -193,20 +152,18 @@ class Cleaner:
         """Funcion para eliminar columnas innecesarias de un DataFrame.
 
         Espera nombres ya normalizados (llamar después de normalize_column_names).
-        La lista puede traer el nombre original del archivo ("Medium of
-        Instruction") o el interno ("language"): se descarta igual.
 
         Args:
             df (pd.DataFrame): DataFrame del cual eliminar columnas.
         Returns:
             pd.DataFrame: DataFrame sin las columnas especificadas.
         """
-        names = self.columns_to_drop | {
-            self.COLUMN_MAPPING[c] for c in self.columns_to_drop if c in self.COLUMN_MAPPING
-        }
         # También se eliminan las columnas fantasma que pandas nombra
         # "Unnamed: X" cuando el Excel tiene columnas vacías o mal alineadas.
-        to_drop = [c for c in df.columns if c in names or c.startswith("unnamed")]
+        to_drop = [
+            c for c in df.columns
+            if c in self.columns_to_drop or c.startswith("unnamed")
+        ]
         return df.drop(columns=to_drop)
 
     def clean_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -214,11 +171,9 @@ class Cleaner:
 
         El orden importa:
           1. Normalizar nombres, para comparar sin depender de mayúsculas ni saltos de línea.
-          2. Renombrar a los nombres internos (university_name, field, ...).
-          3. Quitar filas vacías y rellenar celdas combinadas.
-          4. Quitar duplicados exactos, con TODAS las columnas todavía a la vista.
-          5. Descartar las columnas elegidas (por su nombre original o el interno).
-          6. Quitar las columnas que quedaron completamente vacías.
+          2. Descartar columnas, mientras los nombres siguen siendo los que ve el usuario.
+          3. Quitar nulos y duplicados, ya sin las columnas descartadas.
+          4. Renombrar a los nombres internos (university_name, field, ...).
 
         Args:
             df (pd.DataFrame): DataFrame a limpiar.
@@ -226,11 +181,9 @@ class Cleaner:
             pd.DataFrame: DataFrame limpio.
         """
         df = self.normalize_column_names(df)
-        df = self.change_column_names(df)
-        df = self.remove_empty_rows(df)
-        df = self.fill_merged_cells(df)
-        df = self.remove_duplicates(df)
         df = self.remove_unnecessary_columns(df)
         df = self.remove_nulls(df)
+        df = self.remove_duplicates(df)
+        df = self.change_column_names(df)
 
         return df
