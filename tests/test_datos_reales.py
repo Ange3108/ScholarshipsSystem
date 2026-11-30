@@ -105,8 +105,8 @@ def test_encabezados_variantes_se_mapean():
         "No.", "Department (Major)", "학과명(major)", "Master's", "Doctoral",
         "Required official language test report at the time of application"])
     out = cleaner.change_column_names(cleaner.normalize_column_names(df))
-    assert {"department", "department_ko", "masters", "doctoral",
-            "language_test_at_application"} <= set(out.columns)
+    # El encabezado de Sogang es la misma columna que "topik" en los demás.
+    assert {"department", "department_ko", "masters", "doctoral", "topik"} <= set(out.columns)
 
 
 def test_dos_encabezados_al_mismo_destino_no_duplican_columnas():
