@@ -9,6 +9,7 @@ import pandas as pd
 from reader import read_folder
 from cleaner import Cleaner
 from normalizer import Normalizer
+from programs import build_programs
 import university_analyzer as ua
 
 # Carpetas con los archivos de entrada: todas las que se llamen
@@ -104,6 +105,15 @@ def main():
 
 if __name__ == "__main__":
     df = main()
+
+    programs, review = build_programs(df)
+    print("\n" + "=" * 60)
+    print("FORMATO LARGO: UNA FILA POR PROGRAMA Y NIVEL")
+    print("=" * 60)
+    print(f"{len(programs)} programas ({programs['level'].value_counts().to_dict()})")
+    print(f"{len(review)} valores de requisito para revisar")
+    if len(review):
+        print(review[['university', 'department', 'level', 'note', 'value']].to_string(index=False))
 
     print("\n" + "=" * 60)
     print("TOTAL DE UNIVERSIDADES")
